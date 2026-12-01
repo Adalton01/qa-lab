@@ -142,8 +142,28 @@ function ActivityCard({ lesson, stageId, activity, route }: { lesson: Lesson; st
           <p className="mt-1 text-sm text-text-secondary">{last.feedback.summary}</p>
           <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
             <div><p className="font-medium text-accent-green">O que está correto</p><ul className="mt-1 list-disc pl-5 text-text-secondary">{last.feedback.correctPoints.length ? last.feedback.correctPoints.map((p, i) => <li key={i}>{p}</li>) : <li>Nenhum ponto correto identificado automaticamente; revise com o objetivo da atividade.</li>}</ul></div>
-            <div><p className="font-medium text-accent-red">O que está incorreto/incompleto</p><ul className="mt-1 list-disc pl-5 text-text-secondary">{[...last.feedback.incorrectPoints, ...last.feedback.missingPoints].length ? [...last.feedback.incorrectPoints, ...last.feedback.missingPoints].map((p, i) => <li key={i}>{p}</li>) : <li>Sem pontos críticos adicionais identificados automaticamente.</li>}</ul></div>
+            {(() => {
+              // A seção de deficiências só existe quando há critérios não atendidos
+              // ou parcialmente atendidos. Resposta correta não recebe crítica fictícia
+              // nem mensagem de estado vazio (Regra 1 da especificação pedagógica).
+              const deficiencies = [...last.feedback.incorrectPoints, ...last.feedback.missingPoints];
+              if (deficiencies.length === 0) return null;
+              return (
+                <div>
+                  <p className="font-medium text-accent-red">O que está incorreto/incompleto</p>
+                  <ul className="mt-1 list-disc pl-5 text-text-secondary">
+                    {deficiencies.map((p, i) => <li key={i}>{p}</li>)}
+                  </ul>
+                </div>
+              );
+            })()}
           </div>
+          {last.feedback.observations && last.feedback.observations.length > 0 && (
+            <div className="mt-3 rounded-lg border border-border-subtle bg-bg-secondary p-3 text-sm">
+              <p className="font-medium text-text-primary">Observações</p>
+              <ul className="mt-1 list-disc pl-5 text-text-secondary">{last.feedback.observations.map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </div>
+          )}
           <p className="mt-3 text-sm text-text-secondary"><span className="font-medium text-text-primary">Por que isso importa:</span> {last.feedback.whyItMatters}</p>
           <p className="mt-2 text-sm font-medium text-text-primary">Como melhorar</p>
           <ul className="mt-1 list-disc pl-5 text-sm text-text-secondary">{last.feedback.howToImprove.map((p, i) => <li key={i}>{p}</li>)}</ul>

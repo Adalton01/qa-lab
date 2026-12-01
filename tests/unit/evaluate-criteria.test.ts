@@ -201,3 +201,88 @@ test("contraste 6 — falso positivo: mencionar os dois conceitos sem distinguir
     "resposta sem distinção real não deve receber o critério de diferença",
   );
 });
+
+/* ---------------------------------------------------------------------------
+ * Exibição do feedback — Regras 1–3 da especificação
+ * Verificadas no nível do contrato de dados que a UI consome:
+ * a UI oculta a seção de deficiências quando as duas listas estão vazias.
+ * ------------------------------------------------------------------------- */
+
+function hasDeficiencies(fb: ReturnType<typeof evaluateTextResponse>): boolean {
+  return fb.incorrectPoints.length > 0 || fb.missingPoints.length > 0;
+}
+
+test("exibição 1 — resposta correta sem pontos negativos: seção de incorreções seria ocultada", () => {
+  const fb = evaluateTextResponse(
+    m0Comp,
+    "Testar é executar verificações para detectar defeitos em algo já construído. Atuar com qualidade vai além: é prevenir problemas antes de existirem, participando do refinamento e esclarecendo critérios. Por exemplo, no e-commerce fictício, antes da implementação da regra de desconto em dinheiro, o QA questiona no refinamento se o desconto acumula com cupons e valida os critérios de aceite — prevenindo retrabalho.",
+  );
+  assert.equal(fb.outcome, "acerto");
+  assert.ok(!hasDeficiencies(fb), "seção de incorreções deve ficar oculta quando não há deficiências");
+  // A observação neutra (se houver) fica em campo próprio, nunca nas listas de erro.
+  assert.ok(
+    !JSON.stringify({ i: fb.incorrectPoints, m: fb.missingPoints }).match(/nenhum ponto crítico/i),
+  );
+});
+
+test("exibição 2 — resposta parcial: seção exibida somente com critérios realmente incompletos", () => {
+  const fb = evaluateTextResponse(
+    m0Comp,
+    "Testar é executar verificações para detectar defeitos. Atuar com qualidade é diferente: envolve prevenir, colaborar e comunicar riscos com evidências. Já o e-commerce fictício é o contexto da formação.",
+  );
+  assert.equal(fb.outcome, "parcial");
+  assert.ok(hasDeficiencies(fb), "parcial deve exibir a seção com o que falta");
+  // Cada deficiência explica o critério faltante e como melhorar (Regra 2).
+  for (const p of fb.missingPoints) {
+    assert.ok(p.length > 20, `deficiência deve ser explicativa, não vazia: "${p}"`);
+  }
+});
+
+test("exibição 3 — resposta incorreta: seção exibida com as falhas identificadas", () => {
+  const fb = evaluateTextResponse(m0Comp, "ok");
+  assert.equal(fb.outcome, "erro");
+  assert.ok(hasDeficiencies(fb));
+});
+
+test("exibição 4 — sugestões de aprofundamento ficam separadas das falhas", () => {
+  const fb = evaluateTextResponse(
+    m0Comp,
+    "Testar é executar verificações para detectar defeitos em algo já construído. Atuar com qualidade vai além: é prevenir problemas antes de existirem, participando do refinamento e esclarecendo critérios. Por exemplo, no e-commerce fictício, antes da implementação da regra de desconto em dinheiro, o QA questiona no refinamento se o desconto acumula com cupons e valida os critérios de aceite — prevenindo retrabalho.",
+  );
+  assert.equal(fb.outcome, "acerto");
+  // Sugestões de aprofundamento vivem em howToImprove, nunca em missing/incorrect.
+  assert.ok(fb.howToImprove.length > 0, "sugestões de aprofundamento existem");
+  const sugestao = fb.howToImprove[0];
+  assert.ok(
+    /Para ir além/i.test(sugestao) || /transforme|descreva/i.test(sugestao),
+    `sugestão opcional, não obrigatória: "${sugestao}"`,
+  );
+  assert.ok(!hasDeficiencies(fb), "sugestão não pode ser classificada como falha");
+});
+
+test("exibição 5 — ausência de críticas: nenhuma mensagem de fallback como deficiência", () => {
+  const fb = evaluateTextResponse(
+    m0Comp,
+    "Testar é verificar o comportamento construído; atuar com qualidade é prevenir desde o refinamento. Por exemplo, no e-commerce fictício, antes da implementação do cupom, o QA esclarece a regra no refinamento e registra critérios de aceite verificáveis.",
+  );
+  assert.equal(fb.outcome, "acerto");
+  assert.ok(!hasDeficiencies(fb));
+  // O texto neutro, quando existe, pertence a observations — não a incorreto/incompleto.
+  if (fb.observations) {
+    assert.ok(fb.observations.some((o) => /nenhum ponto crítico/i.test(o)));
+  }
+});
+
+test("exibição 6 — feedback sem listas de deficiências não quebra o contrato da UI", () => {
+  // Contrato consumido pela renderização: listas sempre arrays (mesmo vazias),
+  // observations ausente (undefined) quando não há o que observar.
+  const fb = evaluateTextResponse(
+    m0Comp,
+    "Testar é verificar se algo construído funciona; atuar com qualidade vai além: é prevenir problemas. Por exemplo, no e-commerce fictício, antes da implementação do cupom, o QA esclarece a regra no refinamento.",
+  );
+  assert.ok(Array.isArray(fb.incorrectPoints));
+  assert.ok(Array.isArray(fb.missingPoints));
+  assert.ok(Array.isArray(fb.correctPoints));
+  assert.ok(Array.isArray(fb.howToImprove));
+  assert.ok(fb.observations === undefined || Array.isArray(fb.observations));
+});
