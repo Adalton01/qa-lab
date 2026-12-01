@@ -64,6 +64,129 @@ test("exporta backup e importação restaura estado", async ({ page }) => {
   await expect(page.locator('input[type="file"]')).toBeAttached();
 });
 
+test("rotas principais e os 13 módulos carregam com navegação funcional", async ({ page }) => {
+  const routes = [
+    "/dashboard",
+    "/formacao",
+    "/formacao/referencias",
+    "/simulacao",
+    "/laboratorios",
+    "/progresso",
+    "/portfolio",
+    "/entrevistas",
+    "/glossario",
+    "/revisoes",
+    "/configuracoes",
+  ];
+
+  for (const route of routes) {
+    await page.goto(route);
+    await expect(page.locator("main")).toBeVisible({ timeout: 15000 });
+  }
+
+  for (let moduleId = 0; moduleId <= 12; moduleId += 1) {
+    await page.goto(`/formacao/${moduleId}`);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({
+      timeout: 15000,
+    });
+  }
+
+  await page.goto("/formacao/0");
+  const firstLesson = page
+    .getByRole("link", { name: /Aula 1|Papel do QA/i })
+    .first();
+  await expect(firstLesson).toBeVisible({ timeout: 15000 });
+  await firstLesson.click();
+  for (const etapa of [
+    "Aprender",
+    "Compreender",
+    "Recordar",
+    "Praticar",
+    "Aplicar",
+    "Demonstrar",
+  ]) {
+    await expect(
+      page.getByRole("button", { name: new RegExp(etapa, "i") }).first(),
+    ).toBeVisible();
+  }
+});
+
+test("simulação, entrevistas, progresso, revisões e referências executam ações principais", async ({
+  page,
+}) => {
+  await page.goto("/formacao/referencias");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Pessoas de referência", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Módulo 0 —/ }).first(),
+  ).toBeVisible();
+
+  await page.goto("/progresso");
+  await expect(
+    page.getByRole("heading", { name: /Evolução real de aprendizagem/i }),
+  ).toBeVisible();
+  await expect(page.getByText(/Competência demonstrada:/i)).toBeVisible();
+
+  await page.goto("/revisoes");
+  await expect(
+    page.getByRole("heading", { name: "Revisões pendentes", exact: true }),
+  ).toBeVisible();
+
+  await page.goto("/entrevistas");
+  await expect(
+    page.getByRole("heading", { name: "Preparação para processos seletivos", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: /Qual a diferença entre teste de confirmação/,
+    })
+    .click();
+  await page
+    .getByPlaceholder(/Escreva sua resposta com suas próprias palavras/i)
+    .fill(
+      "Reteste confirma que o defeito corrigido não está mais presente. Regressão verifica que a correção não quebrou áreas relacionadas. No e-commerce, após corrigir cupom com dinheiro, eu faria reteste no cenário corrigido e regressão no carrinho, checkout e pedido.",
+    );
+  await page
+    .getByRole("button", { name: "Enviar resposta para avaliação" })
+    .click();
+  await expect(page.getByText(/Resposta registrada e avaliada/i)).toBeVisible();
+
+  await page.goto("/simulacao");
+  await expect(
+    page.getByRole("heading", { name: /Rotina de um QA em um e-commerce/i }),
+  ).toBeVisible();
+  await page.locator('textarea[id="sp-S0"]').fill(
+    "Analisei as regras do onboarding, listei riscos de cupom e estoque, perguntei sobre critérios de aceite no refinamento e defini evidências para registrar pedidos e resultados.",
+  );
+  await page
+    .getByRole("button", { name: "Registrar entrega" })
+    .first()
+    .click();
+  await expect(page.getByText(/Entrega registrada \(/i).first()).toBeVisible();
+});
+
+test("menu móvel abre, navega pelo teclado e mantém tema acessível", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Pular para o conteúdo principal" })).toBeFocused();
+
+  const menu = page.getByRole("button", { name: "Abrir menu" });
+  await expect(menu).toBeVisible();
+  await menu.click();
+  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  await expect(nav).toBeVisible();
+
+  await nav.getByRole("link", { name: /Minha formação/i }).click();
+  await expect(
+    page.getByRole("heading", { name: /Trilha curricular em 13 módulos/i }),
+  ).toBeVisible();
+});
+
 test("controles de acessibilidade alternam tema, contraste e tamanho", async ({ page }) => {
   await page.goto("/dashboard");
   await page.getByRole("button", { name: /Ativar tema claro|Ativar tema escuro/i }).click();

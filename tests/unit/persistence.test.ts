@@ -11,6 +11,8 @@ import {
   migrateStateDetailed,
 } from "../../src/lib/persistence/storage";
 import type { UserProgressState } from "../../src/types";
+import { submitActivityAttempt, visitStage } from "../../src/lib/progress/actions";
+import { getLesson, getLessonsByModule, getModules } from "../../src/content/curriculum";
 
 // localStorage mock (Node não tem localStorage nativo).
 class LocalStorageMock {
@@ -94,6 +96,99 @@ test("saveState/loadState: recuperação de progresso ida e volta", () => {
   } finally {
     uninstallLocalStorage();
   }
+});
+
+test("visitStage: navegação próxima/anterior persiste a etapa atual da aula", () => {
+  const lesson = getLesson(0, "m0-l2");
+  assert.ok(lesson);
+  const initial = createDefaultState("2026-01-01T00:00:00.000Z");
+  const compreender = visitStage(
+    initial,
+    lesson,
+    "compreender",
+    "/formacao/0/m0-l2",
+  );
+  assert.equal(compreender.lessons["m0-l2"].currentStageId, "compreender");
+  assert.ok(compreender.lessons["m0-l2"].visitedStageIds.includes("compreender"));
+
+  const voltar = visitStage(
+    compreender,
+    lesson,
+    "aprender",
+    "/formacao/0/m0-l2",
+  );
+  assert.equal(voltar.lessons["m0-l2"].currentStageId, "aprender");
+  assert.ok(voltar.lessons["m0-l2"].visitedStageIds.includes("compreender"));
+});
+
+test("todas as etapas Aprender são teóricas e não possuem atividades", () => {
+  for (const mod of getModules()) {
+    for (const lesson of getLessonsByModule(mod.id)) {
+      assert.deepEqual(
+        lesson.stages.aprender.activities,
+        [],
+        `${lesson.id} Aprender não deve ter atividade`,
+      );
+      for (const stageId of [
+        "compreender",
+        "recordar",
+        "praticar",
+        "aplicar",
+        "demonstrar",
+      ] as const) {
+        assert.ok(
+          lesson.stages[stageId].activities.length > 0,
+          `${lesson.id} ${stageId} deve manter sua atividade pedagógica`,
+        );
+      }
+    }
+  }
+});
+
+test("M3.L1 Aprender não cria progresso concluído ao ser visitada", () => {
+  const lesson = getLesson(3, "m3-l1");
+  assert.ok(lesson);
+  assert.deepEqual(lesson.stages.aprender.activities, []);
+  const visited = visitStage(
+    createDefaultState("2026-01-01T00:00:00.000Z"),
+    lesson,
+    "aprender",
+    "/formacao/3/m3-l1",
+  );
+  assert.deepEqual(visited.lessons["m3-l1"].completedStageIds, []);
+  assert.ok(visited.lessons["m3-l1"].visitedStageIds.includes("aprender"));
+});
+
+test("tentativa parcial ou erro não marca a etapa como concluída", () => {
+  const lesson = getLesson(0, "m0-l1");
+  assert.ok(lesson);
+  const activity = lesson.stages.recordar.activities[0];
+  const initial = createDefaultState("2026-01-01T00:00:00.000Z");
+  const afterError = submitActivityAttempt(
+    initial,
+    lesson,
+    "recordar",
+    activity,
+    "ok",
+    "/formacao/0/m0-l1",
+  );
+  assert.ok(!afterError.lessons["m0-l1"].completedStageIds.includes("recordar"));
+});
+
+test("tentativa acertada marca a etapa como concluída", () => {
+  const lesson = getLesson(0, "m0-l1");
+  assert.ok(lesson);
+  const activity = lesson.stages.compreender.activities[0];
+  const initial = createDefaultState("2026-01-01T00:00:00.000Z");
+  const afterSuccess = submitActivityAttempt(
+    initial,
+    lesson,
+    "compreender",
+    activity,
+    "Testar é verificar o comportamento construído; atuar com qualidade é prevenir problemas desde o refinamento. Por exemplo, no e-commerce fictício, antes da implementação do cupom, o QA esclarece a regra no refinamento e registra critérios de aceite verificáveis.",
+    "/formacao/0/m0-l1",
+  );
+  assert.ok(afterSuccess.lessons["m0-l1"].completedStageIds.includes("compreender"));
 });
 
 test("loadState: sem dados salvos retorna estado inicial sem inventar progresso", () => {

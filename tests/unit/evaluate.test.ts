@@ -117,3 +117,108 @@ test('resposta completa de evidência reconhece todos os critérios sem falso po
   assert.ok(fb.correctPoints.some((p) => /evidência/i.test(p)));
   assert.ok(!fb.incorrectPoints.some((p) => /c[oó]digo|script|estrutura t[eé]cnica/i.test(p)));
 });
+
+test('guia de comunicação avalia status, impedimento, risco e próximos passos', () => {
+  const activity: BaseActivity = {
+    ...base(),
+    id: 'm0-l2-a-dem',
+    stage: 'demonstrar',
+    type: 'entregavel',
+    title: 'Evidência de competência',
+    prompt:
+      'Produza um pequeno guia de comunicação para daily/reunião: como você reportaria status, impedimento e risco de forma clara em 5 linhas.',
+  };
+  const fb = evaluateTextResponse(
+    activity,
+    '1. Status: concluímos os testes do carrinho e a preparação do relatório está quase pronta.\n2. Impedimento: falta o acesso ao ambiente de homologação.\n3. Risco: sem esse acesso, atrasos podem afetar o prazo da entrega.\n4. Próxima ação: solicitar acesso ao responsável e validar o ambiente hoje.\n5. Acompanhamento: manteremos o time informado na daily até a entrega ser concluída.',
+  );
+  assert.equal(fb.outcome, 'acerto');
+  assert.ok(fb.correctPoints.some((p) => /status/i.test(p)));
+  assert.ok(fb.correctPoints.some((p) => /impedimento/i.test(p)));
+  assert.ok(fb.correctPoints.some((p) => /risco/i.test(p)));
+  assert.ok(fb.correctPoints.some((p) => /próxima ação/i.test(p)));
+  assert.ok(!fb.missingPoints.some((p) => /situação simulada|critério de qualidade|contrato http|api|defender uma decisão/i.test(p)));
+});
+
+test('resposta adequada ao guia não recebe cobrança de contrato HTTP/API', () => {
+  const activity: BaseActivity = {
+    ...base(),
+    id: 'm0-l2-a-dem',
+    stage: 'demonstrar',
+    type: 'entregavel',
+    title: 'Evidência de competência',
+    prompt:
+      'Produza um pequeno guia de comunicação para daily/reunião: como você reportaria status, impedimento e risco de forma clara em 5 linhas.',
+  };
+  const fb = evaluateTextResponse(
+    activity,
+    'Status: a automação foi executada e o carrinho está em validação.\nImp edimento: aguardamos a correção de um fluxo de cupom.\nRisco: atraso no pagamento pode impactar o prazo da sprint.\nPróxima ação: retestar após a correção e registrar evidência.\nAcompanhamento: o responsável informará o resultado na daily.',
+  );
+  assert.ok(!JSON.stringify(fb).toLowerCase().match(/contrato http|\/api\b|defender uma decis|situação simulada|critério usado/));
+});
+
+test('resposta incompleta do guia recebe apenas lacunas relacionadas ao guia', () => {
+  const activity: BaseActivity = {
+    ...base(),
+    id: 'm0-l2-a-dem',
+    stage: 'demonstrar',
+    type: 'entregavel',
+    title: 'Evidência de competência',
+    prompt:
+      'Produza um pequeno guia de comunicação para daily/reunião: como você reportaria status, impedimento e risco de forma clara em 5 linhas.',
+  };
+  const fb = evaluateTextResponse(activity, 'Status: testes concluídos.');
+  assert.notEqual(fb.outcome, 'acerto');
+  assert.ok(fb.missingPoints.length > 0);
+  assert.ok(fb.missingPoints.join(' ').match(/impedimento|risco|próxima|cinco linhas/i));
+  assert.ok(!fb.missingPoints.join(' ').match(/situação simulada|critério de qualidade|contrato http|api|defender uma decisão/i));
+});
+
+test('atividade de defesa de decisão continua exigindo cenário, critério, evidência e comunicação', () => {
+  const activity: BaseActivity = {
+    ...base(),
+    id: 'm0-l1-a-dem',
+    stage: 'demonstrar',
+    type: 'entregavel',
+    title: 'Evidência de competência',
+    prompt:
+      'Descreva uma situação simulada em que você precisou defender uma decisão de qualidade com base em evidências. Indique o critério usado, a evidência e como comunicou ao time.',
+  };
+  const fb = evaluateTextResponse(
+    activity,
+    'Na situação do checkout, observei um risco no cupom e defendi não liberar. Usei o critério de aceite registrado e a evidência do teste. Comuniquei ao time na daily e expliquei o impacto.',
+  );
+  assert.ok(fb.correctPoints.some((p) => /situação simulada/i.test(p)));
+  assert.ok(fb.correctPoints.some((p) => /critério de qualidade/i.test(p)));
+  assert.ok(fb.correctPoints.some((p) => /evidências que sustentam/i.test(p)));
+  assert.ok(fb.correctPoints.some((p) => /comunicou a decisão/i.test(p)));
+});
+
+test('feedback corresponde ao enunciado da atividade avaliada', () => {
+  const guide: BaseActivity = {
+    ...base(),
+    id: 'm0-l2-a-dem',
+    stage: 'demonstrar',
+    type: 'entregavel',
+    title: 'Evidência de competência',
+    prompt:
+      'Produza um pequeno guia de comunicação para daily/reunião: como você reportaria status, impedimento e risco de forma clara em 5 linhas.',
+  };
+  const guideFeedback = evaluateTextResponse(guide, 'Status: em andamento.');
+  const fullFeedback = JSON.stringify(guideFeedback).toLowerCase();
+  assert.ok(!fullFeedback.includes('situação simulada'));
+  assert.ok(!fullFeedback.includes('defender uma decisão'));
+  assert.ok(!fullFeedback.includes('contrato http'));
+
+  const automation: BaseActivity = {
+    ...base(),
+    id: 'm7-l1-a-apl',
+    stage: 'aplicar',
+    type: 'exercicio_guiado',
+    title: 'Teste automatizado Playwright',
+    prompt:
+      'Implemente um teste Playwright que valide o login inválido e use getByRole.',
+  };
+  const automationFeedback = evaluateTextResponse(automation, 'O teste deve verificar a mensagem de erro.');
+  assert.ok(automationFeedback.incorrectPoints.some((p) => /c[oó]digo|estrutura t[eé]cnica/i.test(p)));
+});

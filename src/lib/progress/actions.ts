@@ -97,9 +97,12 @@ export function submitActivityAttempt(
   };
   const lp = getLessonProgress(state, lesson);
   const attempts = [...lp.attempts, attempt];
-  const completedStageIds = lp.completedStageIds.includes(stageId)
-    ? lp.completedStageIds
-    : [...lp.completedStageIds, stageId];
+  const completedStageIds =
+    feedback.outcome === "acerto"
+      ? lp.completedStageIds.includes(stageId)
+        ? lp.completedStageIds
+        : [...lp.completedStageIds, stageId]
+      : lp.completedStageIds;
   const nextLesson: LessonProgress = {
     ...lp,
     attempts,

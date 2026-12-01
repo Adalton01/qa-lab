@@ -50,6 +50,99 @@ test("navegação pelas 6 etapas registra progresso e persiste após reload", as
   ).toBeVisible({ timeout: 15000 });
 });
 
+test("M0.L2 Próxima etapa e Etapa anterior navegam e persistem a etapa atual", async ({
+  page,
+}) => {
+  await page.goto("/formacao/0/m0-l2");
+  await expect(
+    page.getByRole("heading", { name: "Aprender", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+
+  await page.getByRole("button", { name: "Próxima etapa" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Compreender", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Compreender", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+
+  await page.getByRole("button", { name: "Etapa anterior" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Aprender", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+});
+
+test("M3.L1 Aprender é teórica, avança para Compreender e não conclui atividade", async ({
+  page,
+}) => {
+  await page.goto("/formacao/3/m3-l1");
+  await expect(
+    page.getByRole("heading", { name: "Aprender", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+  await expect(
+    page.getByText(/Etapa de estudo — sem atividade avaliativa/i),
+  ).toBeVisible();
+  await expect(page.locator("textarea")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Enviar tentativa|Enviar resposta/i }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/0\/6 etapas com atividade concluída/i)).toBeVisible();
+
+  await page.getByRole("button", { name: "Próxima etapa" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Compreender", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("textarea")).toHaveCount(1);
+
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Compreender", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/0\/6 etapas com atividade concluída/i)).toBeVisible();
+});
+
+test("botões de início e retomada do módulo são claros e acessíveis", async ({
+  page,
+}) => {
+  await page.goto("/formacao");
+  await expect(
+    page.getByRole("link", { name: "Iniciar módulo" }).first(),
+  ).toBeVisible({ timeout: 15000 });
+
+  await page.goto("/formacao/0");
+  await expect(
+    page.getByRole("link", { name: "Iniciar módulo" }),
+  ).toBeVisible({ timeout: 15000 });
+});
+
+test("M0.L2 Demonstrar avalia o guia de daily sem critérios de defesa ou API", async ({
+  page,
+}) => {
+  await page.goto("/formacao/0/m0-l2");
+  await gotoStage(page, "Demonstrar");
+  await expect(
+    page.getByRole("heading", { name: "Demonstrar", exact: true }),
+  ).toBeVisible();
+
+  await page.locator("textarea").first().fill(
+    "Status: concluímos os testes do carrinho.\nBloqueio: aguardamos acesso ao ambiente.\nRisco: atraso no prazo pode impactar a entrega.\nPróxima ação: solicitar acesso e retestar hoje.\nAcompanhamento: informar o resultado na daily.",
+  );
+  await page
+    .getByRole("button", { name: "Enviar tentativa" })
+    .first()
+    .click();
+  await expect(page.getByText(/Feedback da tentativa/i)).toBeVisible();
+
+  const feedback = await page
+    .getByText(/Feedback da tentativa/i)
+    .locator("..")
+    .innerText();
+  expect(feedback).not.toMatch(/situação simulada|critério de qualidade|contrato HTTP|API|defender uma decisão/i);
+  expect(feedback).toMatch(/impedimento|risco|próxima ação|status|cinco linhas/i);
+});
+
 test("responder Recordar gera feedback e revisão pendente", async ({
   page,
 }) => {

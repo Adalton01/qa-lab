@@ -71,6 +71,19 @@ export function ModuleDetailClient({ moduleId }: { moduleId: number }) {
   const lessons = getLessonsByModule(moduleId);
   const mp = state.modules[String(moduleId)];
   const intro = mod.intro;
+  const resumeLesson =
+    lessons.find((lesson) => {
+      const lp = state.lessons[lesson.id];
+      return lp && lp.completedStageIds.length < lesson.stageOrder.length;
+    }) ??
+    lessons.find((lesson) => state.lessons[lesson.id]) ??
+    lessons[0];
+  const moduleActionLabel =
+    mp?.status === "nao_iniciado" || !mp?.status
+      ? "Iniciar módulo"
+      : mp.status === "competencia_demonstrada"
+        ? "Revisar módulo"
+        : "Continuar módulo";
   const personIds = Array.from(new Set([
     ...(intro?.references ?? mod.references).flatMap((r) => r.personIds ?? []),
     ...lessons.flatMap((l) => (l.references ?? []).flatMap((r) => r.personIds ?? [])),
@@ -85,6 +98,14 @@ export function ModuleDetailClient({ moduleId }: { moduleId: number }) {
         <p className="mt-2 max-w-3xl text-sm text-text-secondary">{mod.description}</p>
         <p className="mt-2 text-sm text-text-muted">Situação do módulo: <span className="font-medium text-text-primary">{mp?.status?.replaceAll("_", " ") ?? "não iniciado"}</span></p>
         <p className="mt-1 text-sm text-text-secondary"><span className="font-medium text-text-primary">Objetivo do módulo:</span> {mod.objectives[0] ?? mod.description}</p>
+        {resumeLesson && (
+          <Link
+            href={`/formacao/${mod.id}/${resumeLesson.id}`}
+            className="mt-5 inline-flex min-h-12 min-w-44 items-center justify-center rounded-lg bg-accent-blue-action px-6 py-3 text-base font-semibold text-white shadow-md transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:ring-offset-2"
+          >
+            {moduleActionLabel}
+          </Link>
+        )}
       </header>
 
       <Card>

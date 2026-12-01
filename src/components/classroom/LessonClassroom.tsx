@@ -20,6 +20,33 @@ const STAGE_META: Record<LessonStageId, { label: string; color: string }> = {
   demonstrar: { label: "Demonstrar", color: "text-accent-green" },
 };
 
+const STAGE_GUIDANCE: Record<LessonStageId, { title: string; description: string }> = {
+  aprender: {
+    title: "Etapa de estudo — sem atividade avaliativa",
+    description: "Leia os conceitos, exemplos e referências. Nesta etapa não há campo de resposta nem envio de evidência.",
+  },
+  compreender: {
+    title: "Etapa de compreensão",
+    description: "Conecte o conteúdo a exemplos práticos e responda à atividade para registrar sua tentativa.",
+  },
+  recordar: {
+    title: "Recuperação ativa",
+    description: "Recupere o conteúdo com suas próprias palavras antes de consultar as respostas prontas.",
+  },
+  praticar: {
+    title: "Prática guiada",
+    description: "Aplique o assunto em um cenário e registre sua análise para receber feedback.",
+  },
+  aplicar: {
+    title: "Aplicação contextual",
+    description: "Produza uma decisão ou artefato fundamentado conforme os critérios da atividade.",
+  },
+  demonstrar: {
+    title: "Demonstração de competência",
+    description: "Apresente evidências coerentes com o enunciado da atividade e os critérios da rubrica.",
+  },
+};
+
 function renderBlock(block: Lesson["stages"][LessonStageId]["contentBlocks"][number], idx: number) {
   switch (block.type) {
     case "heading":
@@ -188,11 +215,12 @@ export function LessonClassroom({ moduleId, moduleTitle, lesson }: { moduleId: n
     setSynced(true);
   }, [ready, synced, lp.currentStageId]);
 
-  useEffect(() => {
-    if (!ready) return;
-    update((prev) => visitStage(prev, lesson, activeStage, route));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeStage, ready, synced]);
+  const navigateToStage = (stageId: LessonStageId) => {
+    setActiveStage(stageId);
+    if (ready) {
+      update((prev) => visitStage(prev, lesson, stageId, route));
+    }
+  };
 
   const stage = lesson.stages[activeStage];
   const completed = new Set(lp.completedStageIds);
@@ -223,7 +251,7 @@ export function LessonClassroom({ moduleId, moduleTitle, lesson }: { moduleId: n
             const isActive = sid === activeStage;
             const isDone = completed.has(sid);
             return (
-              <button key={sid} type="button" onClick={() => setActiveStage(sid)} className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${isActive ? "border-accent-blue bg-accent-blue-soft text-text-primary" : "border-border-strong bg-bg-secondary text-text-secondary hover:bg-surface-elevated"}`} aria-current={isActive ? "step" : undefined}>
+              <button key={sid} type="button" onClick={() => navigateToStage(sid)} className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${isActive ? "border-accent-blue bg-accent-blue-soft text-text-primary" : "border-border-strong bg-bg-secondary text-text-secondary hover:bg-surface-elevated"}`} aria-current={isActive ? "step" : undefined}>
                 <span className={meta.color}>{meta.label}</span>{isDone ? " ✓" : visited.has(sid) ? " •" : ""}
               </button>
             );
@@ -295,6 +323,10 @@ export function LessonClassroom({ moduleId, moduleTitle, lesson }: { moduleId: n
         <p className={`text-sm font-semibold ${STAGE_META[activeStage].color}`}>{STAGE_META[activeStage].label}</p>
         <CardTitle className="mt-1">{stage.title}</CardTitle>
         <CardDescription>{stage.objective}</CardDescription>
+        <div className="mt-4 rounded-lg border border-border-subtle bg-bg-secondary p-3">
+          <p className="text-sm font-semibold text-text-primary">{STAGE_GUIDANCE[activeStage].title}</p>
+          <p className="mt-1 text-sm text-text-secondary">{STAGE_GUIDANCE[activeStage].description}</p>
+        </div>
         <div className="mt-4 space-y-4">
           {stage.contentBlocks.map((b, i) => renderBlock(b, i))}
         </div>
@@ -313,8 +345,8 @@ export function LessonClassroom({ moduleId, moduleTitle, lesson }: { moduleId: n
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={() => stageIndex > 0 && setActiveStage(lesson.stageOrder[stageIndex - 1])} disabled={stageIndex <= 0} className="rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text-primary hover:bg-surface-elevated disabled:opacity-40">Etapa anterior</button>
-        <button type="button" onClick={() => stageIndex < lesson.stageOrder.length - 1 && setActiveStage(lesson.stageOrder[stageIndex + 1])} disabled={stageIndex >= lesson.stageOrder.length - 1} className="rounded-lg bg-accent-blue-action px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40">Próxima etapa</button>
+        <button type="button" onClick={() => stageIndex > 0 && navigateToStage(lesson.stageOrder[stageIndex - 1])} disabled={stageIndex <= 0} className="min-h-11 rounded-lg border border-border-strong bg-surface px-5 py-3 text-sm font-semibold text-text-primary hover:bg-surface-elevated disabled:opacity-40">Etapa anterior</button>
+        <button type="button" onClick={() => stageIndex < lesson.stageOrder.length - 1 && navigateToStage(lesson.stageOrder[stageIndex + 1])} disabled={stageIndex >= lesson.stageOrder.length - 1} className="min-h-11 rounded-lg bg-accent-blue-action px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-40">Próxima etapa</button>
       </div>
     </div>
   );

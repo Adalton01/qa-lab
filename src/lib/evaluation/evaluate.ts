@@ -38,11 +38,21 @@ function asksExplicitlyForCode(prompt: string): boolean {
   );
 }
 
+function isCommunicationGuideActivity(activity: BaseActivity): boolean {
+  const prompt = normalize(
+    activity.prompt + " " + activity.title + " " + (activity.context || ""),
+  );
+  return /(?:guia de comunica[cç][aã]o|status.{0,40}impedimento.{0,40}risco|5 linhas)/.test(
+    prompt,
+  );
+}
+
 function detectDomain(activity: BaseActivity, norm: string): DomainCheck[] {
   const prompt = normalize(
     activity.prompt + " " + activity.title + " " + (activity.context || ""),
   );
   const checks: DomainCheck[] = [];
+  if (isCommunicationGuideActivity(activity)) return checks;
   const isCode = asksExplicitlyForCode(
     activity.prompt + " " + activity.title + " " + (activity.context || ""),
   );
@@ -321,11 +331,69 @@ function extractRequirements(
   const promptNorm = normalize(activity.prompt + " " + activity.title);
   const reqs: Requirement[] = [];
 
+  const isCommunicationGuide =
+    /(?:guia de comunica[cç][aã]o|status.{0,40}impedimento.{0,40}risco|5 linhas)/.test(
+      promptNorm,
+    );
+  if (isCommunicationGuide) {
+    const lineCount = normAnswer
+      .split(/\n/)
+      .map((line) => line.trim())
+      .filter(Boolean).length;
+    reqs.push(
+      {
+        id: "status",
+        description: "Informar claramente o status",
+        ok: /(?:status|andamento|progresso|conclu[ií]do|feito|pendente|bloqueado)/.test(normAnswer),
+        feedbackWhenMissing:
+          "Informe o que já foi realizado e em que situação a atividade se encontra.",
+      },
+      {
+        id: "impedimento",
+        description: "Identificar o impedimento",
+        ok: /(?:impedimento|bloqueio|bloqueado|depend[eê]ncia|dependencia|barra|obst[aá]culo)/.test(normAnswer),
+        feedbackWhenMissing:
+          "Descreva o impedimento que está afetando o trabalho, sem misturá-lo apenas com opinião.",
+      },
+      {
+        id: "risco-impacto",
+        description: "Apresentar o risco e seu impacto",
+        ok: /(?:risco|impacto|amea[cç]a|consequ[eê]ncia|probabilidade|prioridade)/.test(normAnswer),
+        feedbackWhenMissing:
+          "Explique o risco ou impacto percebido e por que ele precisa ser acompanhado.",
+      },
+      {
+        id: "proximo-passo",
+        description: "Definir próxima ação e acompanhamento",
+        ok: /(?:pr[oó]xim[oa] (?:a[cç][aã]o|passo)|a[cç][aã]o imediata|acompanhar|respons[aá]vel|encaminhar|validar|retomar|prazo|owner)/.test(normAnswer),
+        feedbackWhenMissing:
+          "Defina quem fará o próximo passo, o que será feito e como o acompanhamento será registrado.",
+      },
+      {
+        id: "comunicacao-objetiva",
+        description: "Produzir comunicação objetiva e organizada",
+        ok: /(?:daily|reuni[aã]o|status|impedimento|risco|pr[oó]xim)/.test(normAnswer) &&
+          normAnswer.length >= 80 &&
+          normAnswer.split(/[.!?;]/).filter((sentence) => sentence.trim().length > 0).length >= 3,
+        feedbackWhenMissing:
+          "Organize o guia em frases curtas, objetivas e compreensíveis para uma daily ou reunião.",
+      },
+      {
+        id: "cinco-linhas",
+        description: "Respeitar o formato de cinco linhas",
+        ok: lineCount === 5,
+        feedbackWhenMissing:
+          "Apresente o guia em exatamente cinco linhas, uma ideia clara por linha.",
+      },
+    );
+    return reqs;
+  }
+
   // Evidências de competência são avaliações narrativas. Situação, critério,
   // evidência, justificativa/risco e comunicação devem ser avaliados sem exigir artefatos técnicos.
   const isCompetencyEvidence =
     activity.stage === "demonstrar" &&
-    (/(?:evid[eê]ncia(?:s)? de compet[eê]ncia|compet[eê]ncia demonstrada|defender uma decis[aã]o|decis[aã]o de qualidade)/.test(
+    (/(?:situa[cç][aã]o simulada|defender uma decis[aã]o|decis[aã]o de qualidade|crit[eé]rio usado|evid[eê]ncia e como comunicou)/.test(
       promptNorm,
     ));
   if (isCompetencyEvidence) {
@@ -672,7 +740,12 @@ export function evaluateTextResponse(
   }
 
   // Orientação de melhoria: específica primeiro, genérica como fallback.
-  if (outcome === "acerto") {
+  const communicationGuideActivity = isCommunicationGuideActivity(activity);
+  if (communicationGuideActivity) {
+    howToImprove.push(
+      "Para ir além: transforme o guia em uma atualização de 5 linhas que destaque responsável, prazo e como a equipe acompanhará o risco.",
+    );
+  } else if (outcome === "acerto") {
     if (requirements.some((r) => r.id === "ecommerce")) {
       howToImprove.push(
         "Para ir além: descreva como validaria a mesma ideia no checkout do e-commerce (ex.: cupom + pagamento em dinheiro) e qual evidência registrar.",
@@ -683,8 +756,12 @@ export function evaluateTextResponse(
       );
     }
   }
-  howToImprove.push(...GENERIC_IMPROVE);
-  if (outcome !== "acerto" && howToImprove.length === GENERIC_IMPROVE.length) {
+  if (!communicationGuideActivity) howToImprove.push(...GENERIC_IMPROVE);
+  if (
+    outcome !== "acerto" &&
+    !communicationGuideActivity &&
+    howToImprove.length === GENERIC_IMPROVE.length
+  ) {
     howToImprove.push(
       "Revise a etapa Aprender e tente novamente; use o feedback como checklist de melhoria.",
     );
@@ -704,7 +781,9 @@ export function evaluateTextResponse(
   });
 
   const summary = !text
-    ? "Nenhuma resposta foi enviada. Leia o enunciado e tente novamente com sua análise ou código."
+    ? communicationGuideActivity
+      ? "Nenhuma resposta foi enviada. Leia o enunciado e produza o guia solicitado."
+      : "Nenhuma resposta foi enviada. Leia o enunciado e tente novamente com sua análise ou código."
     : outcome === "acerto"
       ? "Boa resposta: você cobriu os pontos principais do exercício com justificativa adequada."
       : outcome === "parcial"

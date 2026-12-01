@@ -37,6 +37,12 @@ export default function FormacaoPage() {
           const mp = state.modules[String(mod.id)];
           const status = mp?.status ?? "nao_iniciado";
           const studiedCount = mp?.studiedLessonIds?.length ?? 0;
+          const actionLabel =
+            status === "nao_iniciado"
+              ? "Iniciar módulo"
+              : status === "competencia_demonstrada"
+                ? "Revisar módulo"
+                : "Continuar módulo";
           return (
             <Card key={mod.id}>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -72,8 +78,8 @@ export default function FormacaoPage() {
                   <span className="inline-flex rounded-full border border-border-subtle bg-bg-secondary px-3 py-1 text-xs font-medium text-text-secondary">
                     {STATUS_LABEL[status]}
                   </span>
-                  <Link href={`/formacao/${mod.id}`} className="rounded-lg bg-accent-blue-action px-4 py-2 text-sm font-medium text-white hover:opacity-90">
-                    Abrir módulo
+                  <Link href={`/formacao/${mod.id}`} className="inline-flex min-h-11 min-w-40 items-center justify-center rounded-lg bg-accent-blue-action px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:ring-offset-2">
+                    {actionLabel}
                   </Link>
                 </div>
               </div>
