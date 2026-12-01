@@ -230,6 +230,7 @@ export interface AttemptFeedback {
   correctPoints: string[];
   incorrectPoints: string[];
   missingPoints: string[];
+  observations?: string[];
   whyItMatters: string;
   howToImprove: string[];
   reviewConcepts: string[];
