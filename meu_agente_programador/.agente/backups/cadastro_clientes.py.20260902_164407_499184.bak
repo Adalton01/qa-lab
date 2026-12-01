@@ -1,0 +1,88 @@
+import tkinter as tk
+from tkinter import messagebox
+import sqlite3
+
+# Função para criar o banco de dados
+def criar_banco_de_dados():
+    conn = sqlite3.connect('cadastro_clientes.db')
+    cursor = conn.cursor()
+    cursor.execute('CREATE TABLE IF NOT EXISTS produtos (id INTEGER PRIMARY KEY, nome TEXT, preco REAL, quantidade INTEGER)')
+    conn.commit()
+    conn.close()
+
+# Função para inserir um produto
+def inserir_produto(nome, preco, quantidade):
+    conn = sqlite3.connect('cadastro_clientes.db')
+    cursor = conn.cursor()
+    cursor.execute('INSERT INTO produtos (nome, preco, quantidade) VALUES (?, ?, ?)', (nome, preco, quantidade))
+    conn.commit()
+    conn.close()
+
+# Função para listar produtos
+def listar_produtos():
+    conn = sqlite3.connect('cadastro_clientes.db')
+    cursor = conn.cursor()
+    cursor.execute('SELECT * FROM produtos')
+    produtos = cursor.fetchall()
+    conn.close()
+    return produtos
+
+# Função para atualizar um produto
+def atualizar_produto(id, nome, preco, quantidade):
+    conn = sqlite3.connect('cadastro_clientes.db')
+    cursor = conn.cursor()
+    cursor.execute('UPDATE produtos SET nome = ?, preco = ?, quantidade = ? WHERE id = ?', (nome, preco, quantidade, id))
+    conn.commit()
+    conn.close()
+
+# Função para excluir um produto
+def excluir_produto(id):
+    conn = sqlite3.connect('cadastro_clientes.db')
+    cursor = conn.cursor()
+    cursor.execute('DELETE FROM produtos WHERE id = ?', (id,))
+    conn.commit()
+    conn.close()
+
+# Função para exibir o menu principal
+def menu_principal():
+    root = tk.Tk()
+    root.title('Cadastro de Produtos')
+
+    # Botão para criar o banco de dados
+    botao_criar_banco = tk.Button(root, text='Criar Banco de Dados', command=criar_banco_de_dados)
+    botao_criar_banco.pack(pady=10)
+
+    # Botão para inserir produto
+    botao_inserir_produto = tk.Button(root, text='Inserir Produto', command=lambda: inserir_produto(entry_nome.get(), float(entry_preco.get()), int(entry_quantidade.get())))
+    botao_inserir_produto.pack(pady=10)
+
+    # Botão para listar produtos
+    botao_listar_produtos = tk.Button(root, text='Listar Produtos', command=listar_produtos)
+    botao_listar_produtos.pack(pady=10)
+
+    # Botão para atualizar produto
+    botao_atualizar_produto = tk.Button(root, text='Atualizar Produto', command=lambda: atualizar_produto(entry_id.get(), entry_nome.get(), float(entry_preco.get()), int(entry_quantidade.get())))
+    botao_atualizar_produto.pack(pady=10)
+
+    # Botão para excluir produto
+    botao_excluir_produto = tk.Button(root, text='Excluir Produto', command=lambda: excluir_produto(entry_id.get()))
+    botao_excluir_produto.pack(pady=10)
+
+    # Entradas para inserção
+    entry_nome = tk.Entry(root)
+    entry_nome.pack(pady=10)
+
+    entry_preco = tk.Entry(root)
+    entry_preco.pack(pady=10)
+
+    entry_quantidade = tk.Entry(root)
+    entry_quantidade.pack(pady=10)
+
+    # Entradas para atualização
+    entry_id = tk.Entry(root)
+    entry_id.pack(pady=10)
+
+    root.mainloop()
+
+if __name__ == '__main__':
+    menu_principal()

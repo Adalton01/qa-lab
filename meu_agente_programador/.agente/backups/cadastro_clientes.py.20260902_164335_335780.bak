@@ -1,0 +1,72 @@
+import sqlite3
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox
+
+
+DATABASE = Path(__file__).with_name("produtos.db")
+
+
+def criar_tabela():
+    with sqlite3.connect(DATABASE) as conexao:
+        conexao.execute(
+            "CREATE TABLE IF NOT EXISTS produtos ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "nome TEXT NOT NULL, preco REAL NOT NULL, "
+            "quantidade INTEGER NOT NULL)"
+        )
+
+
+class Cadastro:
+    def __init__(self):
+        self.root = tk.Tk()
+        self.root.title("Cadastro de Produtos")
+        self.root.geometry("420x220")
+        self.root.resizable(False, False)
+
+        tk.Label(self.root, text="Nome:").grid(row=0, column=0, padx=10, pady=10, sticky="w")
+        self.entry_nome = tk.Entry(self.root, width=35)
+        self.entry_nome.grid(row=0, column=1, padx=10, pady=10)
+
+        tk.Label(self.root, text="Preço:").grid(row=1, column=0, padx=10, pady=10, sticky="w")
+        self.entry_preco = tk.Entry(self.root, width=35)
+        self.entry_preco.grid(row=1, column=1, padx=10, pady=10)
+
+        tk.Label(self.root, text="Quantidade:").grid(row=2, column=0, padx=10, pady=10, sticky="w")
+        self.entry_quantidade = tk.Entry(self.root, width=35)
+        self.entry_quantidade.grid(row=2, column=1, padx=10, pady=10)
+
+        tk.Button(
+            self.root,
+            text="Cadastrar",
+            command=self.cadastrar_produto,
+        ).grid(row=3, column=0, columnspan=2, pady=12)
+
+    def cadastrar_produto(self):
+        nome = self.entry_nome.get().strip()
+        try:
+            preco = float(self.entry_preco.get().replace(",", "."))
+            quantidade = int(self.entry_quantidade.get())
+            if not nome or preco < 0 or quantidade < 0:
+                raise ValueError
+        except ValueError:
+            messagebox.showwarning(
+                "Dados inválidos",
+                "Informe nome, preço e quantidade válidos.",
+            )
+            return
+
+        with sqlite3.connect(DATABASE) as conexao:
+            conexao.execute(
+                "INSERT INTO produtos (nome, preco, quantidade) VALUES (?, ?, ?)",
+                (nome, preco, quantidade),
+            )
+
+        for campo in (self.entry_nome, self.entry_preco, self.entry_quantidade):
+            campo.delete(0, tk.END)
+        messagebox.showinfo("Sucesso", "Produto cadastrado com sucesso!")
+
+
+if __name__ == "__main__":
+    criar_tabela()
+    Cadastro().root.mainloop()

@@ -1,0 +1,128 @@
+import sqlite3
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox, ttk
+
+
+DATABASE = Path(__file__).with_name("clientes.db")
+
+
+def conectar():
+    return sqlite3.connect(DATABASE)
+
+
+def criar_tabela():
+    with conectar() as conexao:
+        conexao.execute(
+            "CREATE TABLE IF NOT EXISTS clientes ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "nome TEXT NOT NULL, email TEXT NOT NULL, telefone TEXT NOT NULL)"
+        )
+
+
+class CadastroClientes:
+    def __init__(self, janela):
+        self.janela = janela
+        self.janela.title("Cadastro de Clientes")
+        self.janela.geometry("760x520")
+        self.janela.minsize(680, 440)
+        self.id_selecionado = None
+
+        formulario = ttk.LabelFrame(janela, text="Dados do cliente", padding=12)
+        formulario.pack(fill="x", padx=12, pady=12)
+        ttk.Label(formulario, text="Nome").grid(row=0, column=0, sticky="w", padx=5, pady=5)
+        self.nome = ttk.Entry(formulario)
+        self.nome.grid(row=0, column=1, sticky="ew", padx=5, pady=5)
+        ttk.Label(formulario, text="E-mail").grid(row=1, column=0, sticky="w", padx=5, pady=5)
+        self.email = ttk.Entry(formulario)
+        self.email.grid(row=1, column=1, sticky="ew", padx=5, pady=5)
+        ttk.Label(formulario, text="Telefone").grid(row=2, column=0, sticky="w", padx=5, pady=5)
+        self.telefone = ttk.Entry(formulario)
+        self.telefone.grid(row=2, column=1, sticky="ew", padx=5, pady=5)
+        formulario.columnconfigure(1, weight=1)
+
+        botoes = ttk.Frame(formulario)
+        botoes.grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Button(botoes, text="Salvar", command=self.salvar).pack(side="left", padx=3)
+        ttk.Button(botoes, text="Limpar", command=self.limpar).pack(side="left", padx=3)
+        ttk.Button(botoes, text="Excluir selecionado", command=self.excluir).pack(side="left", padx=3)
+
+        pesquisa = ttk.Frame(janela, padding=(12, 0, 12, 8))
+        pesquisa.pack(fill="x")
+        ttk.Label(pesquisa, text="Buscar").pack(side="left", padx=(0, 8))
+        self.busca = ttk.Entry(pesquisa)
+        self.busca.pack(side="left", fill="x", expand=True)
+        self.busca.bind("<KeyRelease>", lambda _evento: self.carregar_clientes())
+
+        tabela_frame = ttk.Frame(janela, padding=(12, 0, 12, 12))
+        tabela_frame.pack(fill="both", expand=True)
+        colunas = ("id", "nome", "email", "telefone")
+        self.tabela = ttk.Treeview(tabela_frame, columns=colunas, show="headings", selectmode="browse")
+        for coluna, titulo, largura in (("id", "ID", 55), ("nome", "Nome", 230), ("email", "E-mail", 230), ("telefone", "Telefone", 150)):
+            self.tabela.heading(coluna, text=titulo)
+            self.tabela.column(coluna, width=largura, anchor="w")
+        self.tabela.pack(side="left", fill="both", expand=True)
+        rolagem = ttk.Scrollbar(tabela_frame, orient="vertical", command=self.tabela.yview)
+        rolagem.pack(side="right", fill="y")
+        self.tabela.configure(yscrollcommand=rolagem.set)
+        self.tabela.bind("<<TreeviewSelect>>", self.selecionar)
+        self.carregar_clientes()
+
+    def carregar_clientes(self):
+        filtro = self.busca.get().strip()
+        with conectar() as conexao:
+            clientes = conexao.execute(
+                "SELECT id, nome, email, telefone FROM clientes "
+                "WHERE nome LIKE ? OR email LIKE ? ORDER BY nome",
+                (f"%{filtro}%", f"%{filtro}%"),
+            ).fetchall()
+        self.tabela.delete(*self.tabela.get_children())
+        for cliente in clientes:
+            self.tabela.insert("", "end", values=cliente)
+
+    def selecionar(self, _evento=None):
+        selecionados = self.tabela.selection()
+        if not selecionados:
+            return
+        valores = self.tabela.item(selecionados[0], "values")
+        self.id_selecionado = valores[0]
+        for campo, valor in ((self.nome, valores[1]), (self.email, valores[2]), (self.telefone, valores[3])):
+            campo.delete(0, tk.END)
+            campo.insert(0, valor)
+
+    def salvar(self):
+        dados = (self.nome.get().strip(), self.email.get().strip(), self.telefone.get().strip())
+        if not all(dados):
+            messagebox.showwarning("Atenção", "Preencha nome, e-mail e telefone.")
+            return
+        with conectar() as conexao:
+            if self.id_selecionado:
+                conexao.execute("UPDATE clientes SET nome = ?, email = ?, telefone = ? WHERE id = ?", (*dados, self.id_selecionado))
+            else:
+                conexao.execute("INSERT INTO clientes (nome, email, telefone) VALUES (?, ?, ?)", dados)
+        self.limpar()
+        self.carregar_clientes()
+
+    def excluir(self):
+        if not self.id_selecionado:
+            messagebox.showwarning("Atenção", "Selecione um cliente para excluir.")
+            return
+        if not messagebox.askyesno("Confirmar", "Excluir o cliente selecionado?"):
+            return
+        with conectar() as conexao:
+            conexao.execute("DELETE FROM clientes WHERE id = ?", (self.id_selecionado,))
+        self.limpar()
+        self.carregar_clientes()
+
+    def limpar(self):
+        self.id_selecionado = None
+        for campo in (self.nome, self.email, self.telefone):
+            campo.delete(0, tk.END)
+        self.tabela.selection_remove(self.tabela.selection())
+
+
+if __name__ == "__main__":
+    criar_tabela()
+    janela = tk.Tk()
+    CadastroClientes(janela)
+    janela.mainloop()

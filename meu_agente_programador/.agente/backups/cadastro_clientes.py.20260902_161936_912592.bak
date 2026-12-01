@@ -1,0 +1,113 @@
+from tkinter import *
+from tkinter import messagebox
+import sqlite3
+
+# Conectar ao banco de dados
+conn = sqlite3.connect('clientes.db')
+cursor = conn.cursor()
+
+cursor.execute('''CREATE TABLE IF NOT EXISTS clientes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT NOT NULL,
+    email TEXT NOT NULL,
+    telefone TEXT NOT NULL
+)''')
+
+# Função para criar um novo cliente
+def criar_cliente():
+    nome = entry_nome.get()
+    email = entry_email.get()
+    telefone = entry_telefone.get()
+
+    if nome and email and telefone:
+        cursor.execute('''INSERT INTO clientes (nome, email, telefone) VALUES (?, ?, ?)''', (nome, email, telefone))
+        conn.commit()
+        messagebox.showinfo('Sucesso', 'Cliente criado com sucesso!')
+    else:
+        messagebox.showwarning('Erro', 'Por favor, preencha todos os campos!')
+
+# Função para listar todos os clientes
+def listar_clientes():
+    cursor.execute('''SELECT * FROM clientes''')
+    clientes = cursor.fetchall()
+
+    if clientes:
+        mensagem = 'Lista de clientes:\n\n' + '\n'.join(
+            f'{cliente[0]}. {cliente[1]} - {cliente[2]} - {cliente[3]}'
+            for cliente in clientes
+        )
+        messagebox.showinfo('Lista de Clientes', mensagem)
+    else:
+        messagebox.showinfo('Lista de Clientes', 'Não há clientes cadastrados.')
+
+# Função para buscar um cliente
+def buscar_cliente():
+    nome = entry_buscar.get()
+
+    if nome:
+        cursor.execute('''SELECT * FROM clientes WHERE nome LIKE ?''', ('%' + nome + '%',))
+        clientes = cursor.fetchall()
+
+        if clientes:
+            mensagem = 'Cliente encontrado:\n\n' + '\n'.join(
+                f'{cliente[0]}. {cliente[1]} - {cliente[2]} - {cliente[3]}'
+                for cliente in clientes
+            )
+            messagebox.showinfo('Cliente Encontrado', mensagem)
+        else:
+            messagebox.showinfo('Cliente Encontrado', 'Cliente não encontrado.')
+    else:
+        messagebox.showwarning('Erro', 'Por favor, preencha o campo de busca!')
+
+# Função para atualizar um cliente
+def atualizar_cliente():
+    id = entry_id.get()
+    nome = entry_nome.get()
+    email = entry_email.get()
+    telefone = entry_telefone.get()
+
+    if id and nome and email and telefone:
+        cursor.execute('''UPDATE clientes SET nome = ?, email = ?, telefone = ? WHERE id = ?''', (nome, email, telefone, id))
+        conn.commit()
+        messagebox.showinfo('Sucesso', 'Cliente atualizado com sucesso!')
+    else:
+        messagebox.showwarning('Erro', 'Por favor, preencha todos os campos!')
+
+# Função para excluir um cliente
+def excluir_cliente():
+    id = entry_id.get()
+
+    if id:
+        cursor.execute('''DELETE FROM clientes WHERE id = ?''', (id,))
+        conn.commit()
+        messagebox.showinfo('Sucesso', 'Cliente excluído com sucesso!')
+    else:
+        messagebox.showwarning('Erro', 'Por favor, preencha o campo de ID!')
+
+# Criar janela principal
+root = Tk()
+root.title('Cadastro de Clientes')
+
+# Criar widgets
+label_nome = Label(root, text='Nome:').grid(row=0, column=0)
+entry_nome = Entry(root)
+entry_nome.grid(row=0, column=1)
+
+label_email = Label(root, text='Email:').grid(row=1, column=0)
+entry_email = Entry(root)
+entry_email.grid(row=1, column=1)
+
+label_telefone = Label(root, text='Telefone:').grid(row=2, column=0)
+entry_telefone = Entry(root)
+entry_telefone.grid(row=2, column=1)
+
+# Criar botões
+button_criar = Button(root, text='Criar Cliente', command=criar_cliente).grid(row=3, column=0)
+button_listar = Button(root, text='Listar Clientes', command=listar_clientes).grid(row=3, column=1)
+button_buscar = Button(root, text='Buscar Cliente', command=buscar_cliente).grid(row=4, column=0)
+button_atualizar = Button(root, text='Atualizar Cliente', command=atualizar_cliente).grid(row=4, column=1)
+button_excluir = Button(root, text='Excluir Cliente', command=excluir_cliente).grid(row=5, column=0)
+button_sair = Button(root, text='Sair', command=root.quit).grid(row=5, column=1)
+
+# Iniciar aplicação
+root.mainloop()

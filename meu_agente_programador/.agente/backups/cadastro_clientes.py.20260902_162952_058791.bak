@@ -1,0 +1,97 @@
+import tkinter as tk
+from tkinter import messagebox
+import sqlite3
+
+# Conectar ao banco de dados
+conn = sqlite3.connect('clientes.db')
+cursor = conn.cursor()
+
+cursor.execute('''CREATE TABLE IF NOT EXISTS clientes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT NOT NULL,
+    email TEXT NOT NULL,
+    telefone TEXT NOT NULL
+)''')
+
+conn.commit()
+
+# Função para adicionar cliente
+def adicionar_cliente():
+    nome = entry_nome.get()
+    email = entry_email.get()
+    telefone = entry_telefone.get()
+
+    if nome and email and telefone:
+        cursor.execute('''INSERT INTO clientes (nome, email, telefone) VALUES (?, ?, ?)''', (nome, email, telefone))
+        conn.commit()
+        messagebox.showinfo('Sucesso', 'Cliente adicionado com sucesso!')
+    else:
+        messagebox.showwarning('Erro', 'Por favor, preencha todos os campos!')
+
+# Função para listar clientes
+def listar_clientes():
+    cursor.execute('''SELECT * FROM clientes''')
+    clientes = cursor.fetchall()
+
+    if clientes:
+        messagebox.showinfo('Lista de Clientes', 'Lista de clientes:
+
+' + '
+'.join([f'{cliente[0]}. {cliente[1]} - {cliente[2]} - {cliente[3]}' for cliente in clientes]))
+    else:
+        messagebox.showwarning('Erro', 'Não há clientes cadastrados!')
+
+# Função para atualizar cliente
+def atualizar_cliente():
+    id = entry_id.get()
+    nome = entry_nome.get()
+    email = entry_email.get()
+    telefone = entry_telefone.get()
+
+    if id and nome and email and telefone:
+        cursor.execute('''UPDATE clientes SET nome=?, email=?, telefone=? WHERE id=?''', (nome, email, telefone, id))
+        conn.commit()
+        messagebox.showinfo('Sucesso', 'Cliente atualizado com sucesso!')
+    else:
+        messagebox.showwarning('Erro', 'Por favor, preencha todos os campos!')
+
+# Função para excluir cliente
+def excluir_cliente():
+    id = entry_id.get()
+
+    if id:
+        cursor.execute('''DELETE FROM clientes WHERE id=?''', (id,))
+        conn.commit()
+        messagebox.showinfo('Sucesso', 'Cliente excluído com sucesso!')
+    else:
+        messagebox.showwarning('Erro', 'Por favor, selecione um cliente para excluir!')
+
+# Tela principal
+root = tk.Tk()
+root.title('Cadastro de Clientes')
+
+# Campos de entrada
+entry_nome = tk.Entry(root)
+entry_nome.pack(pady=10)
+
+entry_email = tk.Entry(root)
+entry_email.pack(pady=10)
+
+entry_telefone = tk.Entry(root)
+entry_telefone.pack(pady=10)
+
+# Botões
+button_adicionar = tk.Button(root, text='Adicionar Cliente', command=adicionar_cliente)
+button_adicionar.pack(pady=10)
+
+button_listar = tk.Button(root, text='Listar Clientes', command=listar_clientes)
+button_listar.pack(pady=10)
+
+button_atualizar = tk.Button(root, text='Atualizar Cliente', command=atualizar_cliente)
+button_atualizar.pack(pady=10)
+
+button_excluir = tk.Button(root, text='Excluir Cliente', command=excluir_cliente)
+button_excluir.pack(pady=10)
+
+# Executar o loop principal
+root.mainloop()
