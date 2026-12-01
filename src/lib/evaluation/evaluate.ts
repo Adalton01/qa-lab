@@ -31,27 +31,21 @@ type DomainCheck = {
   weight?: number;
 };
 
+function asksExplicitlyForCode(prompt: string): boolean {
+  const normalizedPrompt = normalize(prompt);
+  return /(?:\bc[oó]digo\b|\bscripts?\b|\bjavascript\b|\bimplemente\b|\bfun[cç][aã]o\b|\bteste[s]? automatizado[s]?\b|\bautomati(z|ze|za)[a-z]*\b|\bplaywright\b|\bmocha\b|\bchai\b|\bsupertest\b|\bk6\b|\blocators?\b|\bpytest\b|\bjunit\b|\bcypress\b)/.test(
+    normalizedPrompt,
+  );
+}
+
 function detectDomain(activity: BaseActivity, norm: string): DomainCheck[] {
   const prompt = normalize(
     activity.prompt + " " + activity.title + " " + (activity.context || ""),
   );
   const checks: DomainCheck[] = [];
-  const isCode = hasAny(prompt, [
-    "codigo",
-    "script",
-    "javascript",
-    "js",
-    "mocha",
-    "chai",
-    "supertest",
-    "playwright",
-    "k6",
-    "função",
-    "funcao",
-    "implemente",
-    "escreva um",
-    "automatiz",
-  ]);
+  const isCode = asksExplicitlyForCode(
+    activity.prompt + " " + activity.title + " " + (activity.context || ""),
+  );
   const isApi = hasAny(prompt, [
     "api",
     "http",
@@ -327,6 +321,58 @@ function extractRequirements(
   const promptNorm = normalize(activity.prompt + " " + activity.title);
   const reqs: Requirement[] = [];
 
+  // Evidências de competência são avaliações narrativas. Situação, critério,
+  // evidência, justificativa/risco e comunicação devem ser avaliados sem exigir artefatos técnicos.
+  const isCompetencyEvidence =
+    activity.stage === "demonstrar" &&
+    (/(?:evid[eê]ncia(?:s)? de compet[eê]ncia|compet[eê]ncia demonstrada|defender uma decis[aã]o|decis[aã]o de qualidade)/.test(
+      promptNorm,
+    ));
+  if (isCompetencyEvidence) {
+    reqs.push({
+      id: "situacao",
+      description: "Apresentar a situação simulada",
+      ok: /(?:situac[aã]o|cen[aá]rio|quando|contexto|caso|decidi|defendi|identifiquei|observei)/.test(normAnswer),
+      feedbackWhenMissing:
+        "Descreva o contexto da situação e a decisão ou posição de qualidade que precisou defender.",
+    });
+    reqs.push({
+      id: "criterio-qualidade",
+      description: "Indicar o critério de qualidade utilizado",
+      ok: /(?:crit[eé]rio|aceite|requisito|regra|contrato|expectativa|defini[cç][aã]o de pronto)/.test(normAnswer),
+      feedbackWhenMissing:
+        "Informe claramente qual critério, regra ou definição orientou a decisão.",
+    });
+    reqs.push({
+      id: "evidencia",
+      description: "Apresentar evidências que sustentam a decisão",
+      ok: /(?:evid[eê]ncia|resultado|dados?|log|captura|print|relat[oó]rio|registro|observa[cç][aã]o|teste|teste[s]? realizado[s]?)/.test(normAnswer),
+      feedbackWhenMissing:
+        "Inclua evidências verificáveis que sustentaram o julgamento: resultados, registros, dados ou observações.",
+    });
+    reqs.push({
+      id: "justificativa-risco",
+      description: "Justificar a decisão e analisar os riscos",
+      ok: /(?:porque|por isso|por que|pois|motivo|justific|risco|impacto|consequ[eê]ncia|trade-?off|probabilidade|gravidade)/.test(normAnswer),
+      feedbackWhenMissing:
+        "Explique por que a decisão faz sentido e quais riscos, impactos ou trade-offs foram considerados.",
+    });
+    reqs.push({
+      id: "comunicacao-time",
+      description: "Explicar como comunicou a decisão ao time",
+      ok: /(?:time|equipe|daily|reuni[aã]o|refinamento|stakeholder|comuniquei|comunic[aã]o|reportei|expliquei|apresentei|alinhamento)/.test(normAnswer),
+      feedbackWhenMissing:
+        "Mostre como levou a decisão ao time e como a justificativa foi comunicada.",
+    });
+    reqs.push({
+      id: "coerencia-acoes",
+      description: "Manter coerência entre situação, ações e resultado",
+      ok: /(?:a[cç][aã]o|a[cç][oõ]es|pr[oó]ximo[s]? passo[s]?|optei|decidi|apliquei|propus|resultado|conclu|portanto|assim)/.test(normAnswer),
+      feedbackWhenMissing:
+        "Conecte as ações propostas ao resultado esperado e mantenha coerência entre situação, decisão e evidência.",
+    });
+  }
+
   // 1) "Diferença entre A e B" / "diferencie A e B" / "compare A e B"
   const diffMatch = promptNorm.match(
     /(?:diferen[cç]a|diferencie|comparar?|contraste)\s+(?:entre\s+)?[`'"]?([\w\s\-`'"]+?)[`'"]?\s+(?:e|vs\.?|versus|e o|e a)\s+([\w\s\-`'"]+?)(?:[.,;?!]|$|\s+d[aeo]\s)/,
@@ -531,19 +577,7 @@ export function evaluateTextResponse(
   const norm = normalize(text);
   const words = text ? text.split(/\s+/).length : 0;
   const promptNorm = normalize(activity.prompt + " " + activity.title);
-  const asksForCode = hasAny(promptNorm, [
-    "codigo",
-    "script",
-    "implemente",
-    "escreva",
-    "teste automatizado",
-    "função",
-    "funcao",
-    "k6",
-    "playwright",
-    "mocha",
-    "supertest",
-  ]);
+  const asksForCode = asksExplicitlyForCode(promptNorm);
   const domainChecks = detectDomain(activity, norm);
   const requirements = extractRequirements(activity, norm);
 

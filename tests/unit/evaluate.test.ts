@@ -50,3 +50,70 @@ test('não afirma execução de código', () => {
   const all = JSON.stringify(fb).toLowerCase();
   assert.ok(!all.includes('executei o código') && !all.includes('rodei o código'));
 });
+
+test('atividade conceitual não exige código', () => {
+  const fb = evaluateTextResponse(
+    base({ prompt: 'Explique por que qualidade deve participar do refinamento e como comunicar riscos ao time.' }),
+    'Participar do refinamento permite esclarecer critérios antes da implementação. Isso reduz retrabalho e eu explicaria os riscos ao time com exemplo e próximos passos.',
+  );
+  assert.ok(!fb.incorrectPoints.some((p) => /c[oó]digo|script|estrutura t[eé]cnica/i.test(p)));
+  assert.ok(!fb.missingPoints.some((p) => /c[oó]digo|script|estrutura t[eé]cnica/i.test(p)));
+});
+
+test('atividade de evidência de competência não exige código', () => {
+  const activity: BaseActivity = {
+    ...base(),
+    id: 'm0-l1-a-dem',
+    stage: 'demonstrar',
+    type: 'entregavel',
+    title: 'Evidência de competência',
+    prompt:
+      'Descreva uma situação simulada em que você precisou defender uma decisão de qualidade com base em evidências. Indique o critério usado, a evidência e como comunicou ao time.',
+  };
+  const fb = evaluateTextResponse(
+    activity,
+    'Em uma situação simulada no checkout, defendi não liberar a combinação de cupom com pagamento em dinheiro até esclarecer o critério de aceite. Minha evidência foi o resultado dos casos testados e o registro da regra ambígua. Justifiquei a decisão porque o risco era duplicação de desconto e impacto financeiro; comuniquei ao time na daily, expliquei o impacto e propus validar o requisito antes da liberação.',
+  );
+  assert.ok(!fb.incorrectPoints.some((p) => /c[oó]digo|script|estrutura t[eé]cnica/i.test(p)));
+  assert.ok(!fb.missingPoints.some((p) => /c[oó]digo|script|estrutura t[eé]cnica/i.test(p)));
+  assert.equal(fb.outcome, 'acerto');
+});
+
+test('atividade Playwright continua exigindo código ou estrutura técnica', () => {
+  const fb = evaluateTextResponse(
+    base({ prompt: 'Implemente um teste Playwright que valide o login inválido e use getByRole.' }),
+    'O teste deve verificar a mensagem de erro e considerar a qualidade da experiência.',
+  );
+  assert.ok(fb.incorrectPoints.some((p) => /c[oó]digo|estrutura t[eé]cnica/i.test(p)));
+});
+
+test('resposta incompleta conceitual identifica apenas pontos conceituais ausentes', () => {
+  const fb = evaluateTextResponse(
+    base({ prompt: 'Explique por que qualidade deve participar do refinamento e como comunicar riscos ao time.' }),
+    'Qualidade é importante.',
+  );
+  assert.notEqual(fb.outcome, 'acerto');
+  assert.ok(fb.missingPoints.length > 0);
+  assert.ok(!fb.missingPoints.some((p) => /c[oó]digo|script|estrutura t[eé]cnica/i.test(p)));
+  assert.ok(!fb.incorrectPoints.some((p) => /c[oó]digo|script|estrutura t[eé]cnica/i.test(p)));
+});
+
+test('resposta completa de evidência reconhece todos os critérios sem falso positivo', () => {
+  const activity: BaseActivity = {
+    ...base(),
+    id: 'm0-l1-a-dem',
+    stage: 'demonstrar',
+    type: 'entregavel',
+    title: 'Evidência de competência',
+    prompt:
+      'Descreva uma situação simulada em que você precisou defender uma decisão de qualidade com base em evidências. Indique o critério usado, a evidência e como comunicou ao time.',
+  };
+  const fb = evaluateTextResponse(
+    activity,
+    'Na situação do checkout, observei risco de acumular o desconto à vista com cupom VIP. Usei como critério o aceite de que descontos não podem ultrapassar o limite financeiro. A evidência foi o relatório dos casos testados e o resultado obtido. Justifiquei a decisão para o time por causa do impacto financeiro e trade-off de liberar ou corrigir antes do deploy. Comuniquei na reunião de refinamento, expliquei os dados e propus uma ação coerente: bloquear a promoção até esclarecer a regra.',
+  );
+  assert.equal(fb.outcome, 'acerto');
+  assert.ok(fb.correctPoints.some((p) => /critério/i.test(p)));
+  assert.ok(fb.correctPoints.some((p) => /evidência/i.test(p)));
+  assert.ok(!fb.incorrectPoints.some((p) => /c[oó]digo|script|estrutura t[eé]cnica/i.test(p)));
+});
